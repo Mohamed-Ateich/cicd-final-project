@@ -12,6 +12,6 @@ COPY service/ ./service/
 RUN useradd --uid 1001 appuser && chown -R appuser /app
 USER 1001
 
-ENV PORT=8080
+ENV PORT=8000
 EXPOSE $PORT
-CMD ["gunicorn", "--bind=0.0.0.0:8080", "--log-level=info", "service:app"]
+CMD ["gunicorn", "--bind=0.0.0.0:8000", "--log-level=info", "service:app"]
