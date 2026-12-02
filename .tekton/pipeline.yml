@@ -1,0 +1,90 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: oc-final-pipeline
+spec:
+  params:
+    - name: GIT_REPO
+      type: string
+      description: URL of your GitHub repository (e.g. https://github.com/<you>/cicd-final-project.git)
+    - name: GIT_REF
+      type: string
+      default: main
+    - name: APP_NAME
+      type: string
+      default: counter-service
+    - name: IMAGE
+      type: string
+      description: Image to build, e.g. image-registry.openshift-image-registry.svc:5000/<your-namespace>/counter-service:latest
+  workspaces:
+    - name: output
+  tasks:
+    - name: cleanup
+      taskRef:
+        name: cleanup
+      workspaces:
+        - name: source
+          workspace: output
+
+    - name: git-clone
+      runAfter: [cleanup]
+      taskRef:
+        name: git-clone
+        kind: ClusterTask
+      params:
+        - name: url
+          value: $(params.GIT_REPO)
+        - name: revision
+          value: $(params.GIT_REF)
+      workspaces:
+        - name: output
+          workspace: output
+
+    - name: lint
+      runAfter: [git-clone]
+      taskRef:
+        name: flake8
+      params:
+        - name: image
+          value: python:3.9-slim
+        - name: args
+          value: ["--count", "--max-complexity=10", "--max-line-length=127", "--statistics"]
+      workspaces:
+        - name: source
+          workspace: output
+
+    - name: tests
+      runAfter: [git-clone]
+      taskRef:
+        name: nose
+      params:
+        - name: args
+          value: -v --with-spec --spec-color
+      workspaces:
+        - name: source
+          workspace: output
+
+    - name: build
+      runAfter: [lint, tests]
+      taskRef:
+        name: buildah
+        kind: ClusterTask
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+      workspaces:
+        - name: source
+          workspace: output
+
+    - name: deploy
+      runAfter: [build]
+      taskRef:
+        name: openshift-client
+        kind: ClusterTask
+      params:
+        - name: SCRIPT
+          value: |
+            echo "Deploying $(params.APP_NAME) ..."
+            oc create deployment $(params.APP_NAME) --image=$(params.IMAGE) --dry-run=client -o yaml | oc apply -f -
+            oc rollout restart deployment/$(params.APP_NAME) || true
+            oc get deploy $(params.APP_NAME)
