@@ -16,5 +16,5 @@ log_handlers.init_logging(app, "gunicorn.error")
 
 app.logger.setLevel(logging.INFO)
 app.logger.info(70 * "*")
-app.logger.info("  C O U N T E R   S E R V I C E   R U N N I N G  ".center(70, "*"))
+app.logger.info("  S E R V I C E   R U N N I N G  ".center(70, "*"))
 app.logger.info(70 * "*")
